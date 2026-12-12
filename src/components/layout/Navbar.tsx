@@ -10,18 +10,37 @@ export function Navbar() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
+
+    const loadAdminFlag = async (uid: string | null) => {
+      if (!uid) {
+        setIsAdmin(false);
+        return;
+      }
+      const { data } = await supabase
+        .from("profiles")
+        .select("is_admin")
+        .eq("id", uid)
+        .single();
+      setIsAdmin(Boolean(data?.is_admin));
+    };
+
     supabase.auth.getUser().then(({ data }) => {
-      setUserId(data.user?.id ?? null);
+      const uid = data.user?.id ?? null;
+      setUserId(uid);
       setUserEmail(data.user?.email ?? null);
+      void loadAdminFlag(uid);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user?.id ?? null);
+      const uid = session?.user?.id ?? null;
+      setUserId(uid);
       setUserEmail(session?.user?.email ?? null);
+      void loadAdminFlag(uid);
     });
 
     return () => {
@@ -36,6 +55,7 @@ export function Navbar() {
     await supabase.auth.signOut();
     setUserId(null);
     setUserEmail(null);
+    setIsAdmin(false);
     setLoggingOut(false);
     router.push("/login");
     router.refresh();
@@ -61,9 +81,11 @@ export function Navbar() {
             <Link href="/settings/context" className="hover:text-foreground">
               Perfil y Empresas
             </Link>
-            <Link href="/admin" className="hover:text-foreground">
-              Admin
-            </Link>
+            {isAdmin && (
+              <Link href="/admin" className="font-medium text-foreground hover:underline">
+                Admin
+              </Link>
+            )}
           </nav>
         </div>
 
