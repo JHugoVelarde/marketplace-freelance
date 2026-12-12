@@ -55,6 +55,9 @@ export function Navbar() {
             <Link href="/projects/new" className="hover:text-foreground">
               Publicar
             </Link>
+            <Link href="/contracts" className="hover:text-foreground">
+              Contratos
+            </Link>
             <Link href="/settings/context" className="hover:text-foreground">
               Perfil y Empresas
             </Link>
