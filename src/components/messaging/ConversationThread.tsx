@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { sendMessageAction } from "@/modules/messaging/actions";
 
 export interface ThreadMessage {
@@ -22,14 +22,62 @@ interface ConversationThreadProps {
 export function ConversationThread({
   conversationId,
   currentUserId,
-  messages,
+  messages: initialMessages,
   isContractActive = false,
 }: ConversationThreadProps) {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
+  const [peerOnline, setPeerOnline] = useState(false);
   const [body, setBody] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMessages(initialMessages);
+  }, [initialMessages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
+  useEffect(() => {
+    const supabase = createBrowserSupabaseClient();
+
+    const channel = supabase
+      .channel(`conv:${conversationId}`, {
+        config: { presence: { key: currentUserId } },
+      })
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const incoming = payload.new as ThreadMessage;
+          setMessages((prev) =>
+            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
+          );
+        }
+      )
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState();
+        const othersOnline = Object.keys(state).some((key) => key !== currentUserId);
+        setPeerOnline(othersOnline);
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({ online_at: new Date().toISOString() });
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [conversationId, currentUserId]);
 
   const handleSend = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -37,12 +85,13 @@ export function ConversationThread({
 
     setErrorMsg(null);
     setWarningMsg(null);
+    const textToSend = body;
 
     startTransition(async () => {
       try {
         const res = await sendMessageAction({
           conversationId,
-          body,
+          body: textToSend,
           attachmentPaths: [],
         });
 
@@ -55,7 +104,6 @@ export function ConversationThread({
               "Detectamos datos de contacto externo. Por protección de pagos, correos, teléfonos y enlaces se ocultan hasta fondear el contrato."
             );
           }
-          router.refresh();
         }
       } catch {
         setErrorMsg("Error de red al enviar el mensaje.");
@@ -65,8 +113,25 @@ export function ConversationThread({
 
   return (
     <div className="space-y-3 rounded-lg border p-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Mensajería Trazable</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold">Mensajería en Tiempo Real</h3>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+              peerOnline
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                peerOnline ? "bg-emerald-600" : "bg-slate-400"
+              }`}
+            />
+            {peerOnline ? "En línea" : "Desconectado"}
+          </span>
+        </div>
+
         <span className="text-xs text-muted-foreground">
           {isContractActive
             ? "Contrato fondeado (contacto habilitado)"
@@ -111,6 +176,7 @@ export function ConversationThread({
             );
           })
         )}
+        <div ref={bottomRef} />
       </div>
 
       {warningMsg && (

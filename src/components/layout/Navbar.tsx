@@ -4,19 +4,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 export function Navbar() {
   const router = useRouter();
+  const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
     supabase.auth.getUser().then(({ data }) => {
+      setUserId(data.user?.id ?? null);
       setUserEmail(data.user?.email ?? null);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user?.id ?? null);
       setUserEmail(session?.user?.email ?? null);
     });
 
@@ -30,6 +34,7 @@ export function Navbar() {
     setLoggingOut(true);
     const supabase = createBrowserSupabaseClient();
     await supabase.auth.signOut();
+    setUserId(null);
     setUserEmail(null);
     setLoggingOut(false);
     router.push("/login");
@@ -60,8 +65,9 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
-          {userEmail ? (
+          {userId && userEmail ? (
             <>
+              <NotificationBell userId={userId} />
               <span className="hidden text-xs text-muted-foreground md:inline">
                 {userEmail}
               </span>

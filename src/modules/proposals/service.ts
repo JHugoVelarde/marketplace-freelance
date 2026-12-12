@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { DomainError } from "@/lib/errors";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { requireAuthenticatedUser } from "@/modules/auth-profiles/service";
+import { notifyEvent } from "@/modules/notifications/service";
 import type { acceptProposalSchema, submitProposalSchema } from "./schemas";
 
 export async function submitProposal(
@@ -13,7 +14,7 @@ export async function submitProposal(
 
   const { data: project, error: projErr } = await supabase
     .from("projects")
-    .select("id, status, modality, client_profile_id, organization_id")
+    .select("id, title, status, modality, client_profile_id, organization_id, created_by_profile_id")
     .eq("id", input.projectId)
     .single();
 
@@ -68,6 +69,16 @@ export async function submitProposal(
   }
 
   await supabase.from("conversations").insert({ proposal_id: proposal.id });
+
+  // Notificación in-app en tiempo real al cliente dueño del proyecto
+  await notifyEvent({
+    recipientId: project.created_by_profile_id,
+    eventType: "new_proposal",
+    title: "Nueva propuesta recibida",
+    body: `Recibiste una nueva propuesta en "${project.title}" por $${(totalMinor / 100).toFixed(2)} USD.`,
+    entityType: "project",
+    entityId: project.id,
+  }).catch(() => undefined);
 
   return { proposalId: proposal.id as string, proposedTotalMinor: totalMinor };
 }

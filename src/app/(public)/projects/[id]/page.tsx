@@ -37,6 +37,15 @@ export default async function ProjectDetailPage({
     isOwner = Boolean(member);
   }
 
+  let proposalCount = 0;
+  if (isOwner) {
+    const { count } = await supabase
+      .from("proposals")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", project.id);
+    proposalCount = count ?? 0;
+  }
+
   let myProposal: {
     id: string;
     status: string;
@@ -84,9 +93,12 @@ export default async function ProjectDetailPage({
           {isOwner && (
             <Link
               href={`/projects/${project.id}/proposals`}
-              className="rounded-md bg-foreground px-4 py-2 text-xs font-medium text-background"
+              className="inline-flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-xs font-medium text-background"
             >
               Ver Propuestas Recibidas
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[11px] font-bold text-white">
+                {proposalCount}
+              </span>
             </Link>
           )}
         </div>
