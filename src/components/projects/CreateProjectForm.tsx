@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { createProjectAction } from "@/modules/projects/actions";
 
 interface CategoryOption {
@@ -13,21 +14,30 @@ interface SkillOption {
   name: string;
 }
 
+interface OrgOption {
+  id: string;
+  legal_name: string;
+}
+
 interface CreateProjectFormProps {
   categories: CategoryOption[];
   skills: SkillOption[];
+  organizations?: OrgOption[];
   organizationId?: string | null;
 }
 
 export function CreateProjectForm({
   categories,
   skills,
+  organizations = [],
   organizationId = null,
 }: CreateProjectFormProps) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [selectedSkills, setSelectedSkills] = useState<number[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>(organizationId ?? "");
 
   const toggleSkill = (id: number) => {
     setSelectedSkills((prev) =>
@@ -44,7 +54,7 @@ export function CreateProjectForm({
     const form = new FormData(e.currentTarget);
 
     const payload = {
-      organizationId,
+      organizationId: selectedOrgId || null,
       categoryId: Number(form.get("categoryId")),
       title: String(form.get("title") ?? ""),
       description: String(form.get("description") ?? ""),
@@ -61,6 +71,9 @@ export function CreateProjectForm({
         if (!res.ok) {
           setErrorMsg(res.error.message);
           if (res.error.fieldErrors) setFieldErrors(res.error.fieldErrors);
+        } else {
+          router.push(`/projects/${res.data.projectId}`);
+          router.refresh();
         }
       } catch {
         setErrorMsg("Error de red al guardar el requerimiento.");
@@ -78,6 +91,24 @@ export function CreateProjectForm({
 
   return (
     <form onSubmit={(e) => handleSubmit(e, true)} className="space-y-4">
+      {organizations.length > 0 && (
+        <div>
+          <label className="block text-sm font-medium">Publicar como</label>
+          <select
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value)}
+            className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+          >
+            <option value="">Cuenta personal (Cliente Persona)</option>
+            {organizations.map((o) => (
+              <option key={o.id} value={o.id}>
+                Empresa: {o.legal_name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div>
         <label className="block text-sm font-medium">Título del requerimiento</label>
         <input name="title" required className="mt-1 w-full rounded-md border px-3 py-2 text-sm" />
