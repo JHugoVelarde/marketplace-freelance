@@ -209,6 +209,9 @@ export async function fundMilestoneAction(
       throw new DomainError("CONFLICT_STATE", "El hito no está pendiente de fondeo.");
     }
 
+    if (parsed.data.provider === "mock" && process.env.NEXT_PUBLIC_ENABLE_MOCK_PAYMENTS !== "true") {
+      throw new DomainError("FORBIDDEN", "El simulador Mock está deshabilitado en este entorno.");
+    }
     const adapter =
       parsed.data.provider === "mock"
         ? new MockPaymentAdapter()

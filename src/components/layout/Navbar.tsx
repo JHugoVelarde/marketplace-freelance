@@ -72,6 +72,9 @@ export function Navbar() {
             <Link href="/projects" className="hover:text-foreground">
               Requerimientos
             </Link>
+            <Link href="/freelancers" className="hover:text-foreground">
+              Talento
+            </Link>
             <Link href="/projects/new" className="hover:text-foreground">
               Publicar
             </Link>

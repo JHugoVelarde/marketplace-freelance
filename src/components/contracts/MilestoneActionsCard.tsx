@@ -249,7 +249,7 @@ export function MilestoneActionsCard({
             className="rounded border bg-background px-2 py-1.5 text-xs"
           >
             <option value="bolivia_qr">QR / Transferencia Bolivia (Verificada)</option>
-            <option value="mock">Simulador Instantáneo (Mock Dev)</option>
+            {process.env.NEXT_PUBLIC_ENABLE_MOCK_PAYMENTS === "true" && (<option value="mock">Simulador Instantáneo (Mock Dev)</option>)}
           </select>
           <button
             type="button"
