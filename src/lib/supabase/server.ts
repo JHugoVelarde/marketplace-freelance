@@ -1,12 +1,11 @@
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 
 export async function createServerSupabaseClient() {
   let cookieStore: ReturnType<typeof cookies> | null = null;
   try {
     cookieStore = cookies();
   } catch {
-    // Respaldo solo para WebContainer (StackBlitz) cuando pierde AsyncLocalStorage
     cookieStore = null;
   }
 
@@ -19,10 +18,11 @@ export async function createServerSupabaseClient() {
           return cookieStore ? cookieStore.getAll() : [];
         },
         setAll(cookiesToSet) {
-          if (!cookieStore) return;
+          const store = cookieStore;
+          if (!store) return;
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              store.set(name, value, options)
             );
           } catch {
             // Ignorar si se llama desde un Server Component de solo lectura
