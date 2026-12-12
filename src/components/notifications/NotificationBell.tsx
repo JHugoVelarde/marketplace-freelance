@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -22,6 +23,7 @@ function getNotificationHref(n: NotificationItem) {
 }
 
 export function NotificationBell({ userId }: { userId: string }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
 
@@ -63,6 +65,19 @@ export function NotificationBell({ userId }: { userId: string }) {
             );
           }
         )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "notifications",
+            filter: `recipient_id=eq.${userId}`,
+          },
+          (payload) => {
+            const updated = payload.new as NotificationItem;
+            setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+          }
+        )
         .subscribe();
     }
 
@@ -73,6 +88,20 @@ export function NotificationBell({ userId }: { userId: string }) {
       if (channel) supabase.removeChannel(channel);
     };
   }, [userId]);
+
+  // Refresca el estado de leídas al navegar a un contrato o bandeja de propuestas
+  useEffect(() => {
+    const supabase = createBrowserSupabaseClient();
+    supabase
+      .from("notifications")
+      .select("id, title, body, entity_type, entity_id, read_at, created_at")
+      .eq("recipient_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(10)
+      .then(({ data }) => {
+        if (data) setItems(data);
+      });
+  }, [pathname, userId]);
 
   const unreadCount = items.filter((n) => !n.read_at).length;
 

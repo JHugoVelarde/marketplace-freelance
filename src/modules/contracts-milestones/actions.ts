@@ -154,7 +154,7 @@ export async function getSignedDownloadUrlAction(
     const admin = createAdminSupabaseClient();
     const { data, error } = await admin.storage
       .from(parsed.data.bucket)
-      .createSignedUrl(parsed.data.storagePath, 900);
+      .createSignedUrl(parsed.data.storagePath, 900, { download: true });
 
     if (error || !data?.signedUrl) {
       throw new DomainError("INTERNAL_ERROR", "No se pudo generar el enlace de descarga.");
