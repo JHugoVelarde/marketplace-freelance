@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 interface NotificationItem {
@@ -26,38 +27,50 @@ export function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
+    let channel: RealtimeChannel | null = null;
+    let active = true;
 
-    supabase
-      .from("notifications")
-      .select("id, title, body, entity_type, entity_id, read_at, created_at")
-      .eq("recipient_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(10)
-      .then(({ data }) => {
-        if (data) setItems(data);
-      });
+    async function init() {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session?.access_token) {
+        supabase.realtime.setAuth(sessionData.session.access_token);
+      }
 
-    const channel = supabase
-      .channel(`notif:${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `recipient_id=eq.${userId}`,
-        },
-        (payload) => {
-          const incoming = payload.new as NotificationItem;
-          setItems((prev) =>
-            prev.some((x) => x.id === incoming.id) ? prev : [incoming, ...prev].slice(0, 10)
-          );
-        }
-      )
-      .subscribe();
+      const { data } = await supabase
+        .from("notifications")
+        .select("id, title, body, entity_type, entity_id, read_at, created_at")
+        .eq("recipient_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (active && data) setItems(data);
+      if (!active) return;
+
+      channel = supabase
+        .channel(`notif:${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+            filter: `recipient_id=eq.${userId}`,
+          },
+          (payload) => {
+            const incoming = payload.new as NotificationItem;
+            setItems((prev) =>
+              prev.some((x) => x.id === incoming.id) ? prev : [incoming, ...prev].slice(0, 10)
+            );
+          }
+        )
+        .subscribe();
+    }
+
+    init();
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      if (channel) supabase.removeChannel(channel);
     };
   }, [userId]);
 

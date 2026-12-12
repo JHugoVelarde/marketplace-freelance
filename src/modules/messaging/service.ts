@@ -12,7 +12,6 @@ export async function sendMessage(
 ) {
   const user = await requireAuthenticatedUser(supabase);
 
-  // RLS valida que el usuario sea participante de esta conversación
   const { data: conversation, error: convErr } = await supabase
     .from("conversations")
     .select("id, proposal_id, contract_id")
@@ -49,7 +48,7 @@ export async function sendMessage(
       has_blocked_contact_info: hasBlockedContactInfo,
       attachment_paths: input.attachmentPaths,
     })
-    .select("id")
+    .select("id, sender_id, body, has_blocked_contact_info, created_at")
     .single();
 
   if (insErr || !message) {
@@ -59,5 +58,12 @@ export async function sendMessage(
   return {
     messageId: message.id as string,
     hasBlockedContactInfo,
+    message: {
+      id: message.id as string,
+      sender_id: message.sender_id as string,
+      body: message.body as string,
+      has_blocked_contact_info: Boolean(message.has_blocked_contact_info),
+      created_at: message.created_at as string,
+    },
   };
 }

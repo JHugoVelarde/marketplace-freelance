@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { sendMessageAction } from "@/modules/messaging/actions";
 
@@ -32,6 +33,7 @@ export function ConversationThread({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -43,39 +45,67 @@ export function ConversationThread({
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
+    let active = true;
 
-    const channel = supabase
-      .channel(`conv:${conversationId}`, {
-        config: { presence: { key: currentUserId } },
-      })
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const incoming = payload.new as ThreadMessage;
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
-          );
-        }
-      )
-      .on("presence", { event: "sync" }, () => {
-        const state = channel.presenceState();
-        const othersOnline = Object.keys(state).some((key) => key !== currentUserId);
-        setPeerOnline(othersOnline);
-      })
-      .subscribe(async (status) => {
-        if (status === "SUBSCRIBED") {
-          await channel.track({ online_at: new Date().toISOString() });
-        }
-      });
+    const appendUnique = (incoming: ThreadMessage) => {
+      setMessages((prev) =>
+        prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
+      );
+    };
+
+    async function connectRealtime() {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) {
+        supabase.realtime.setAuth(data.session.access_token);
+      }
+      if (!active) return;
+
+      const channel = supabase
+        .channel(`conv:${conversationId}`, {
+          config: {
+            broadcast: { self: false },
+            presence: { key: currentUserId },
+          },
+        })
+        .on("broadcast", { event: "new_message" }, ({ payload }) => {
+          if (payload && typeof payload === "object" && "id" in payload) {
+            appendUnique(payload as ThreadMessage);
+          }
+        })
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "messages",
+            filter: `conversation_id=eq.${conversationId}`,
+          },
+          (payload) => {
+            appendUnique(payload.new as ThreadMessage);
+          }
+        )
+        .on("presence", { event: "sync" }, () => {
+          const state = channel.presenceState();
+          const othersOnline = Object.keys(state).some((key) => key !== currentUserId);
+          setPeerOnline(othersOnline);
+        })
+        .subscribe(async (status) => {
+          if (status === "SUBSCRIBED") {
+            await channel.track({ online_at: new Date().toISOString() });
+          }
+        });
+
+      channelRef.current = channel;
+    }
+
+    connectRealtime();
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
     };
   }, [conversationId, currentUserId]);
 
@@ -98,7 +128,20 @@ export function ConversationThread({
         if (!res.ok) {
           setErrorMsg(res.error.message);
         } else {
+          const saved = res.data.message;
           setBody("");
+          setMessages((prev) =>
+            prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]
+          );
+
+          if (channelRef.current) {
+            await channelRef.current.send({
+              type: "broadcast",
+              event: "new_message",
+              payload: saved,
+            });
+          }
+
           if (res.data.hasBlockedContactInfo) {
             setWarningMsg(
               "Detectamos datos de contacto externo. Por protección de pagos, correos, teléfonos y enlaces se ocultan hasta fondear el contrato."
