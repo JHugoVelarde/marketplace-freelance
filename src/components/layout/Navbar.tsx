@@ -81,6 +81,9 @@ export function Navbar() {
             <Link href="/contracts" className="hover:text-foreground">
               Contratos
             </Link>
+            <Link href="/wallet" className="hover:text-foreground">
+              Billetera
+            </Link>
             <Link href="/settings/context" className="hover:text-foreground">
               Perfil y Empresas
             </Link>
