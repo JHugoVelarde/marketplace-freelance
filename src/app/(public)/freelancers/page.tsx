@@ -43,12 +43,12 @@ export default async function FreelancersDirectoryPage({ searchParams }: Freelan
     profileIds.length > 0
       ? await admin
           .from("profiles")
-          .select("id, full_name, country_code")
+          .select("id, full_name, country_code, avatar_url")
           .in("id", profileIds)
       : { data: [] };
 
   const profileMap = new Map(
-    (profiles ?? []).map((p) => [p.id as string, { fullName: p.full_name as string, countryCode: p.country_code as string }])
+    (profiles ?? []).map((p) => [p.id as string, { fullName: p.full_name as string, countryCode: p.country_code as string, avatarUrl: (p.avatar_url as string | null) ?? null }])
   );
 
   const filtered = rows.filter((r) => {
@@ -122,11 +122,20 @@ export default async function FreelancersDirectoryPage({ searchParams }: Freelan
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="font-semibold">{prof?.fullName ?? "Freelancer"}</h2>
+                    <div className="flex items-center gap-3">
+                      {prof?.avatarUrl ? (
+                        <img src={prof.avatarUrl} alt={prof.fullName} className="h-10 w-10 rounded-full border object-cover" />
+                      ) : (
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border bg-muted text-xs font-bold">
+                          {(prof?.fullName ?? "F").slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div>
+                        <h2 className="font-semibold">{prof?.fullName ?? "Freelancer"}</h2>
                       <p className="text-xs text-muted-foreground">
-                        {prof?.countryCode ?? "LATAM"}
-                      </p>
+                          {prof?.countryCode ?? "LATAM"}
+                        </p>
+                      </div>
                     </div>
                     <span className={`rounded px-2 py-0.5 text-[11px] font-medium ${badge.style}`}>
                       {badge.label}

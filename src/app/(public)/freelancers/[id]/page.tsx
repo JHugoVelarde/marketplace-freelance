@@ -27,7 +27,7 @@ export default async function FreelancerPublicProfilePage({ params }: Freelancer
       .single(),
     admin
       .from("profiles")
-      .select("id, full_name, country_code, created_at")
+      .select("id, full_name, country_code, avatar_url, created_at")
       .eq("id", params.id)
       .single(),
     admin
@@ -86,7 +86,12 @@ export default async function FreelancerPublicProfilePage({ params }: Freelancer
       <section className="space-y-4 rounded-xl border p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold">{profile.full_name}</h1>
+            <div className="flex items-center gap-3">
+              {profile.avatar_url && (
+                <img src={profile.avatar_url} alt={profile.full_name} className="h-14 w-14 rounded-full border object-cover" />
+              )}
+              <h1 className="text-2xl font-bold">{profile.full_name}</h1>
+            </div>
             <p className="text-base font-medium text-foreground">{fp.headline}</p>
             <p className="text-xs text-muted-foreground">
               País: {profile.country_code} · Miembro desde{" "}
