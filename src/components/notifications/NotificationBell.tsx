@@ -8,6 +8,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 interface NotificationItem {
   id: string;
+  event_type?: string;
   title: string;
   body: string;
   entity_type: string;
@@ -17,6 +18,7 @@ interface NotificationItem {
 }
 
 function getNotificationHref(n: NotificationItem) {
+  if (n.event_type === "org_member_added" || n.entity_type === "organization") return "/settings/context";
   if (n.entity_type === "project") return `/projects/${n.entity_id}/proposals`;
   if (n.entity_type === "contract") return `/contracts/${n.entity_id}`;
   if (n.entity_type === "milestone") return "/wallet";
@@ -41,7 +43,7 @@ export function NotificationBell({ userId }: { userId: string }) {
 
       const { data } = await supabase
         .from("notifications")
-        .select("id, title, body, entity_type, entity_id, read_at, created_at")
+        .select("id, event_type, title, body, entity_type, entity_id, read_at, created_at")
         .eq("recipient_id", userId)
         .order("created_at", { ascending: false })
         .limit(10);
@@ -95,7 +97,7 @@ export function NotificationBell({ userId }: { userId: string }) {
     const supabase = createBrowserSupabaseClient();
     supabase
       .from("notifications")
-      .select("id, title, body, entity_type, entity_id, read_at, created_at")
+      .select("id, event_type, title, body, entity_type, entity_id, read_at, created_at")
       .eq("recipient_id", userId)
       .order("created_at", { ascending: false })
       .limit(10)

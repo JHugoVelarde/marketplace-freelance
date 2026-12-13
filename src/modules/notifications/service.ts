@@ -6,7 +6,7 @@ interface NotifyEventParams {
   eventType: string;
   title: string;
   body: string;
-  entityType: "project" | "proposal" | "contract" | "milestone" | "dispute";
+  entityType: "project" | "proposal" | "contract" | "milestone" | "dispute" | "organization";
   entityId: string;
 }
 

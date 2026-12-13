@@ -214,7 +214,7 @@ export async function addOrgMemberByEmailAction(
         eventType: "org_member_added",
         title: "Te agregaron a una empresa",
         body: `Ahora eres miembro (${parsed.data.role}) de ${org?.legal_name ?? "una empresa"}.`,
-        entityType: "project",
+        entityType: "organization",
         entityId: parsed.data.organizationId,
       }).catch(() => undefined);
     }
