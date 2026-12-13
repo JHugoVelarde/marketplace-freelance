@@ -19,6 +19,7 @@ interface NotificationItem {
 function getNotificationHref(n: NotificationItem) {
   if (n.entity_type === "project") return `/projects/${n.entity_id}/proposals`;
   if (n.entity_type === "contract") return `/contracts/${n.entity_id}`;
+  if (n.entity_type === "milestone") return "/wallet";
   return "/projects";
 }
 

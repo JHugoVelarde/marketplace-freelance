@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { WithdrawalRequestForm } from "@/components/wallet/WithdrawalRequestForm";
+import { WalletRealtimeSync } from "@/components/wallet/WalletRealtimeSync";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,13 @@ export default async function WalletPage() {
 
   const userId = userData.user.id;
   const admin = createAdminSupabaseClient();
+
+  await admin
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("recipient_id", userId)
+    .in("event_type", ["withdrawal_paid", "withdrawal_rejected"])
+    .is("read_at", null);
 
   const { data: freelancerContracts } = await admin
     .from("contracts")
@@ -70,6 +78,7 @@ export default async function WalletPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
+      <WalletRealtimeSync userId={userId} />
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">Billetera y Retiros</h1>
         <p className="text-sm text-muted-foreground">
